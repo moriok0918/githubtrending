@@ -27,6 +27,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 README = ROOT / "README.md"
+INDEX_HTML = ROOT / "index.html"  # GitHub Pages (main ブランチ直下) で公開する
 CACHE_FILE = ROOT / "data" / "translation-cache.json"
 TRENDING_URL = "https://github.com/trending?since=monthly"
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
@@ -183,6 +184,63 @@ def render(repos: list[dict], now: datetime) -> str:
     return "\n".join(lines)
 
 
+def render_html(repos: list[dict], now: datetime) -> str:
+    """GitHub Pages 用の静的ページ。README と同じ内容をカード形式で出す。"""
+    cards = []
+    for i, repo in enumerate(repos, 1):
+        meta = []
+        if repo["language"]:
+            meta.append(html.escape(repo["language"]))
+        if repo["stars"]:
+            meta.append(f"★ {html.escape(repo['stars'])}")
+        if repo["stars_this_month"]:
+            meta.append(f"今月 +{html.escape(repo['stars_this_month'])} ★")
+        if repo["forks"]:
+            meta.append(f"Fork {html.escape(repo['forks'])}")
+        cards.append(
+            f"""    <article>
+      <h2><span class="rank">{i}.</span> <a href="{html.escape(repo['url'], quote=True)}">{html.escape(repo['full_name'])}</a></h2>
+      <p class="ja">{html.escape(repo['description_ja'])}</p>
+      <p class="orig">{html.escape(repo['description'] or '（説明なし）')}</p>
+      <p class="meta">{' / '.join(meta)}</p>
+    </article>"""
+        )
+    return f"""<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub Trending（月間）日本語訳</title>
+<style>
+  :root {{ color-scheme: light dark; }}
+  body {{ font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
+         max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.6; }}
+  h1 {{ font-size: 1.5rem; }}
+  .updated {{ opacity: .75; font-size: .9rem; }}
+  article {{ border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+             border-radius: 10px; padding: 14px 18px; margin: 14px 0; }}
+  article h2 {{ font-size: 1.1rem; margin: 0 0 6px; word-break: break-all; }}
+  .rank {{ opacity: .6; }}
+  .ja {{ margin: 4px 0; }}
+  .orig {{ margin: 4px 0; opacity: .7; font-size: .92rem; }}
+  .meta {{ margin: 6px 0 0; opacity: .75; font-size: .88rem; }}
+  a {{ color: #0969da; text-decoration: none; }}
+  a:hover {{ text-decoration: underline; }}
+  @media (prefers-color-scheme: dark) {{ a {{ color: #58a6ff; }} }}
+</style>
+</head>
+<body>
+  <h1>GitHub Trending（月間）日本語訳</h1>
+  <p class="updated">更新: {now:%Y-%m-%d %H:%M} JST /
+    出典: <a href="{TRENDING_URL}">GitHub Trending（月間）</a> /
+    翻訳: <a href="https://mymemory.translated.net/doc/spec.php">MyMemory</a><br>
+    説明文の日本語訳は機械翻訳です。原文も併記しています。</p>
+{chr(10).join(cards)}
+</body>
+</html>
+"""
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--no-translate", action="store_true", help="翻訳せず原文のみで生成 (動作確認用)")
@@ -224,11 +282,13 @@ def main() -> int:
     if failed:
         print(f"翻訳できなかった説明文: {failed} 件 (原文を掲載、次回再試行)", file=sys.stderr)
 
-    output = render(repos, datetime.now(JST))
+    now = datetime.now(JST)
+    output = render(repos, now)
     if args.dry_run:
         print(output)
         return 0
     README.write_text(output, encoding="utf-8")
+    INDEX_HTML.write_text(render_html(repos, now), encoding="utf-8")
     CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
     CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(f"書き込み: {README} / キャッシュ {len(cache)} 件")

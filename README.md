@@ -1,6 +1,6 @@
 # GitHub Trending（月間）日本語訳
 
-更新: 2026-12-27 16:29 JST / 出典: [GitHub Trending（月間）](https://github.com/trending?since=monthly) / 翻訳: [MyMemory](https://mymemory.translated.net/doc/spec.php)
+更新: 2026-12-27 16:31 JST / 出典: [GitHub Trending（月間）](https://github.com/trending?since=monthly) / 翻訳: [MyMemory](https://mymemory.translated.net/doc/spec.php)
 
 説明文の日本語訳は機械翻訳です。原文も併記しています。
 
@@ -44,7 +44,7 @@
 
 - 日本語訳: 人気のブランドデザインシステムによるDESIGN.mdファイルの分析のコレクション。プロジェクトに1つドロップして、コーディングエージェントにマッチするUIを生成させましょう。
 - 原文: A collection of DESIGN.md files analysis by popular brand design systems. Drop one into your project and let coding agents generate a matching UI.
-- ★ 146,927 / 今月 +17,967 ★ / Fork 15,654
+- ★ 146,926 / 今月 +17,967 ★ / Fork 15,654
 
 ## 8. [google-gemini/gemini-skills](https://github.com/google-gemini/gemini-skills)
 
@@ -86,7 +86,7 @@
 
 - 日本語訳: 生成UIのオープンスタンダード
 - 原文: The Open Standard for Generative UI
-- 言語: TypeScript / ★ 27,014 / 今月 +10,996 ★ / Fork 1,758
+- 言語: TypeScript / ★ 27,013 / 今月 +10,996 ★ / Fork 1,758
 
 ## 15. [wondelai/skills](https://github.com/wondelai/skills)
 
@@ -122,4 +122,4 @@
 
 - 日本語訳: バイブコーディングからエージェンティックエンジニアリングまで - 練習がclaudeを完璧にする
 - 原文: from vibe coding to agentic engineering - practice makes claude perfect
-- 言語: HTML / ★ 76,239 / 今月 +6,823 ★ / Fork 7,359
+- 言語: HTML / ★ 76,239 / 今月 +6,823 ★ / Fork 7,358
