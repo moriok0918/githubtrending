@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""GitHub Trending (monthly) の説明文を MyMemory で日本語訳し README.md を生成する。
+"""GitHub Trending (月間・週間) の説明文を MyMemory で日本語訳し、
+README.md / WEEKLY.md と GitHub Pages 用 index.html / weekly.html を生成する。
 
 - Trending には公式 API がないため公開ページの HTML を解析する (1日1回)。
 - MyMemory Get API: q は最大 500 bytes。匿名は 5,000 chars/day、
@@ -26,10 +27,16 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-README = ROOT / "README.md"
-INDEX_HTML = ROOT / "index.html"  # GitHub Pages (main ブランチ直下) で公開する
 CACHE_FILE = ROOT / "data" / "translation-cache.json"
-TRENDING_URL = "https://github.com/trending?since=monthly"
+# GitHub Pages は main ブランチ直下を公開する。月間がトップ (index.html)、週間は weekly.html。
+PERIODS = [
+    {"key": "monthly", "label": "月間", "since_label": "今月",
+     "url": "https://github.com/trending?since=monthly",
+     "md": ROOT / "README.md", "html": ROOT / "index.html"},
+    {"key": "weekly", "label": "週間", "since_label": "今週",
+     "url": "https://github.com/trending?since=weekly",
+     "md": ROOT / "WEEKLY.md", "html": ROOT / "weekly.html"},
+]
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 JST = timezone(timedelta(hours=9))
 MAX_Q_BYTES = 450  # 仕様上限 500 bytes に対する余裕
@@ -59,7 +66,7 @@ def parse_trending(page: str) -> list[dict]:
         lang = re.search(r'itemprop="programmingLanguage">([^<]+)<', article)
         stars = re.search(r'href="/' + re.escape(full_name) + r'/stargazers"[^>]*>(.*?)</a>', article, re.S)
         forks = re.search(r'href="/' + re.escape(full_name) + r'/forks"[^>]*>(.*?)</a>', article, re.S)
-        month = re.search(r"([\d,]+)\s+stars this month", article)
+        period_stars = re.search(r"([\d,]+)\s+stars this (?:week|month)", article)
         repos.append(
             {
                 "full_name": full_name,
@@ -68,7 +75,7 @@ def parse_trending(page: str) -> list[dict]:
                 "language": lang.group(1).strip() if lang else "",
                 "stars": clean(stars.group(1)) if stars else "",
                 "forks": clean(forks.group(1)) if forks else "",
-                "stars_this_month": month.group(1) if month else "",
+                "stars_this_period": period_stars.group(1) if period_stars else "",
             }
         )
     return repos
@@ -152,70 +159,78 @@ def translate(text: str, email: str, cache: dict) -> tuple[str, bool]:
     return translated, True
 
 
-def render(repos: list[dict], now: datetime) -> str:
+def meta_parts(repo: dict, period: dict, escape: bool = False) -> list[str]:
+    def e(text: str) -> str:
+        return html.escape(text) if escape else text
+
+    meta = []
+    if repo["language"]:
+        meta.append(e(repo["language"]) if escape else f"言語: {repo['language']}")
+    if repo["stars"]:
+        meta.append(f"★ {e(repo['stars'])}")
+    if repo["stars_this_period"]:
+        meta.append(f"{period['since_label']} +{e(repo['stars_this_period'])} ★")
+    if repo["forks"]:
+        meta.append(f"Fork {e(repo['forks'])}")
+    return meta
+
+
+def render(repos: list[dict], now: datetime, period: dict) -> str:
     lines = [
-        "# GitHub Trending（月間）日本語訳",
+        f"# GitHub Trending（{period['label']}）日本語訳",
         "",
-        f"更新: {now:%Y-%m-%d %H:%M} JST / 出典: [GitHub Trending（月間）]({TRENDING_URL}) / "
+        f"[月間](README.md) / [週間](WEEKLY.md) / "
+        "[GitHub Pages](https://moriok0918.github.io/githubtrending/)",
+        "",
+        f"更新: {now:%Y-%m-%d %H:%M} JST / 出典: [GitHub Trending（{period['label']}）]({period['url']}) / "
         "翻訳: [MyMemory](https://mymemory.translated.net/doc/spec.php)",
         "",
         "説明文の日本語訳は機械翻訳です。原文も併記しています。",
         "",
     ]
     for i, repo in enumerate(repos, 1):
-        meta = []
-        if repo["language"]:
-            meta.append(f"言語: {repo['language']}")
-        if repo["stars"]:
-            meta.append(f"★ {repo['stars']}")
-        if repo["stars_this_month"]:
-            meta.append(f"今月 +{repo['stars_this_month']} ★")
-        if repo["forks"]:
-            meta.append(f"Fork {repo['forks']}")
         lines += [
             f"## {i}. [{repo['full_name']}]({repo['url']})",
             "",
             f"- 日本語訳: {repo['description_ja']}",
             f"- 原文: {repo['description'] or '（説明なし）'}",
         ]
+        meta = meta_parts(repo, period)
         if meta:
             lines.append("- " + " / ".join(meta))
         lines.append("")
     return "\n".join(lines)
 
 
-def render_html(repos: list[dict], now: datetime) -> str:
-    """GitHub Pages 用の静的ページ。README と同じ内容をカード形式で出す。"""
+def render_html(repos: list[dict], now: datetime, period: dict) -> str:
+    """GitHub Pages 用の静的ページ。Markdown と同じ内容をカード形式で出す。"""
     cards = []
     for i, repo in enumerate(repos, 1):
-        meta = []
-        if repo["language"]:
-            meta.append(html.escape(repo["language"]))
-        if repo["stars"]:
-            meta.append(f"★ {html.escape(repo['stars'])}")
-        if repo["stars_this_month"]:
-            meta.append(f"今月 +{html.escape(repo['stars_this_month'])} ★")
-        if repo["forks"]:
-            meta.append(f"Fork {html.escape(repo['forks'])}")
         cards.append(
             f"""    <article>
       <h2><span class="rank">{i}.</span> <a href="{html.escape(repo['url'], quote=True)}">{html.escape(repo['full_name'])}</a></h2>
       <p class="ja">{html.escape(repo['description_ja'])}</p>
       <p class="orig">{html.escape(repo['description'] or '（説明なし）')}</p>
-      <p class="meta">{' / '.join(meta)}</p>
+      <p class="meta">{' / '.join(meta_parts(repo, period, escape=True))}</p>
     </article>"""
         )
+    nav = " / ".join(
+        f"<strong>{p['label']}</strong>" if p["key"] == period["key"]
+        else f'<a href="{p["html"].name}">{p["label"]}</a>'
+        for p in PERIODS
+    )
     return f"""<!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GitHub Trending（月間）日本語訳</title>
+<title>GitHub Trending（{period['label']}）日本語訳</title>
 <style>
   :root {{ color-scheme: light dark; }}
   body {{ font-family: system-ui, -apple-system, "Hiragino Kaku Gothic ProN", sans-serif;
          max-width: 860px; margin: 0 auto; padding: 24px 16px 48px; line-height: 1.6; }}
   h1 {{ font-size: 1.5rem; }}
+  .nav {{ font-size: 1.05rem; }}
   .updated {{ opacity: .75; font-size: .9rem; }}
   article {{ border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
              border-radius: 10px; padding: 14px 18px; margin: 14px 0; }}
@@ -230,9 +245,10 @@ def render_html(repos: list[dict], now: datetime) -> str:
 </style>
 </head>
 <body>
-  <h1>GitHub Trending（月間）日本語訳</h1>
+  <h1>GitHub Trending（{period['label']}）日本語訳</h1>
+  <p class="nav">{nav}</p>
   <p class="updated">更新: {now:%Y-%m-%d %H:%M} JST /
-    出典: <a href="{TRENDING_URL}">GitHub Trending（月間）</a> /
+    出典: <a href="{period['url']}">GitHub Trending（{period['label']}）</a> /
     翻訳: <a href="https://mymemory.translated.net/doc/spec.php">MyMemory</a><br>
     説明文の日本語訳は機械翻訳です。原文も併記しています。</p>
 {chr(10).join(cards)}
@@ -247,12 +263,6 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="ファイルに書かず標準出力に出す")
     args = parser.parse_args()
 
-    repos = parse_trending(fetch(TRENDING_URL))
-    if not repos:
-        print("Trending の解析結果が空でした。HTML 構造が変わった可能性があります。", file=sys.stderr)
-        return 1
-    print(f"取得: {len(repos)} 件")
-
     cache = {}
     if CACHE_FILE.exists():
         cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
@@ -260,38 +270,58 @@ def main() -> int:
     if not email and not args.no_translate:
         print("警告: MYMEMORY_EMAIL 未設定。匿名上限 5,000 chars/day で実行します。", file=sys.stderr)
 
+    now = datetime.now(JST)
     failed = 0
     quota_gone = False
-    for repo in repos:
-        if args.no_translate or quota_gone:
-            repo["description_ja"] = repo["description"] or "（説明なし）"
-            if quota_gone and repo["description"]:
+    for period in PERIODS:
+        repos = parse_trending(fetch(period["url"]))
+        if not repos:
+            print(f"{period['label']}: Trending の解析結果が空でした。HTML 構造が変わった可能性があります。",
+                  file=sys.stderr)
+            return 1
+        print(f"取得 ({period['label']}): {len(repos)} 件")
+
+        for repo in repos:
+            if args.no_translate or quota_gone:
+                # 上限到達後は API を叩かず、キャッシュにある分だけ翻訳済みとして使う
+                cached = None
+                if quota_gone and repo["description"]:
+                    lang = detect_source_lang(repo["description"])
+                    if lang is None:
+                        cached = repo["description"]
+                    else:
+                        key = hashlib.sha256(f"{lang}|{repo['description']}".encode()).hexdigest()
+                        cached = cache.get(key)
+                repo["description_ja"] = cached or repo["description"] or "（説明なし）"
+                if quota_gone and repo["description"] and not cached:
+                    failed += 1
+                continue
+            try:
+                repo["description_ja"], _ = translate(repo["description"], email, cache)
+            except QuotaExhausted as e:
+                print(f"翻訳上限に到達 ({e})。残りは原文のまま出します。", file=sys.stderr)
+                quota_gone = True
+                repo["description_ja"] = repo["description"] or "（説明なし）"
                 failed += 1
-            continue
-        try:
-            repo["description_ja"], _ = translate(repo["description"], email, cache)
-        except QuotaExhausted as e:
-            print(f"翻訳上限に到達 ({e})。残りは原文のまま出します。", file=sys.stderr)
-            quota_gone = True
-            repo["description_ja"] = repo["description"] or "（説明なし）"
-            failed += 1
-        except Exception as e:  # 1件の失敗で全体を止めない
-            print(f"翻訳失敗 {repo['full_name']}: {e}", file=sys.stderr)
-            repo["description_ja"] = repo["description"] or "（説明なし）"
-            failed += 1
+            except Exception as e:  # 1件の失敗で全体を止めない
+                print(f"翻訳失敗 {repo['full_name']}: {e}", file=sys.stderr)
+                repo["description_ja"] = repo["description"] or "（説明なし）"
+                failed += 1
+
+        if args.dry_run:
+            print(render(repos, now, period))
+        else:
+            period["md"].write_text(render(repos, now, period), encoding="utf-8")
+            period["html"].write_text(render_html(repos, now, period), encoding="utf-8")
+            print(f"書き込み: {period['md'].name} / {period['html'].name}")
+
     if failed:
         print(f"翻訳できなかった説明文: {failed} 件 (原文を掲載、次回再試行)", file=sys.stderr)
-
-    now = datetime.now(JST)
-    output = render(repos, now)
-    if args.dry_run:
-        print(output)
-        return 0
-    README.write_text(output, encoding="utf-8")
-    INDEX_HTML.write_text(render_html(repos, now), encoding="utf-8")
-    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"書き込み: {README} / キャッシュ {len(cache)} 件")
+    if not args.dry_run:
+        CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+        CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n",
+                              encoding="utf-8")
+        print(f"キャッシュ {len(cache)} 件")
     return 0
 
 
