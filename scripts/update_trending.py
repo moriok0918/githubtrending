@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""GitHub Trending (月間・週間) の説明文を MyMemory で日本語訳し、
-README.md / WEEKLY.md と GitHub Pages 用 index.html / weekly.html を生成する。
+"""GitHub Trending (日間・週間・月間) の説明文を MyMemory で日本語訳し、
+DAILY.md / WEEKLY.md / README.md と GitHub Pages 用 daily.html / weekly.html / index.html を生成する。
 
 - Trending には公式 API がないため公開ページの HTML を解析する (1日1回)。
 - MyMemory Get API: q は最大 500 bytes。匿名は 5,000 chars/day、
@@ -30,12 +30,15 @@ ROOT = Path(__file__).resolve().parent.parent
 CACHE_FILE = ROOT / "data" / "translation-cache.json"
 # GitHub Pages は main ブランチ直下を公開する。月間がトップ (index.html)、週間は weekly.html。
 PERIODS = [
-    {"key": "monthly", "label": "月間", "since_label": "今月",
-     "url": "https://github.com/trending?since=monthly",
-     "md": ROOT / "README.md", "html": ROOT / "index.html"},
+    {"key": "daily", "label": "日間", "since_label": "今日",
+     "url": "https://github.com/trending?since=daily",
+     "md": ROOT / "DAILY.md", "html": ROOT / "daily.html"},
     {"key": "weekly", "label": "週間", "since_label": "今週",
      "url": "https://github.com/trending?since=weekly",
      "md": ROOT / "WEEKLY.md", "html": ROOT / "weekly.html"},
+    {"key": "monthly", "label": "月間", "since_label": "今月",
+     "url": "https://github.com/trending?since=monthly",
+     "md": ROOT / "README.md", "html": ROOT / "index.html"},
 ]
 MYMEMORY_URL = "https://api.mymemory.translated.net/get"
 JST = timezone(timedelta(hours=9))
@@ -66,7 +69,7 @@ def parse_trending(page: str) -> list[dict]:
         lang = re.search(r'itemprop="programmingLanguage">([^<]+)<', article)
         stars = re.search(r'href="/' + re.escape(full_name) + r'/stargazers"[^>]*>(.*?)</a>', article, re.S)
         forks = re.search(r'href="/' + re.escape(full_name) + r'/forks"[^>]*>(.*?)</a>', article, re.S)
-        period_stars = re.search(r"([\d,]+)\s+stars this (?:week|month)", article)
+        period_stars = re.search(r"([\d,]+)\s+stars (?:today|this week|this month)", article)
         repos.append(
             {
                 "full_name": full_name,
@@ -179,7 +182,7 @@ def render(repos: list[dict], now: datetime, period: dict) -> str:
     lines = [
         f"# GitHub Trending（{period['label']}）日本語訳",
         "",
-        f"[月間](README.md) / [週間](WEEKLY.md) / "
+        " / ".join(f"[{p['label']}]({p['md'].name})" for p in PERIODS) + " / "
         "[GitHub Pages](https://moriok0918.github.io/githubtrending/)",
         "",
         f"更新: {now:%Y-%m-%d %H:%M} JST / 出典: [GitHub Trending（{period['label']}）]({period['url']}) / "
