@@ -38,6 +38,6 @@ jobs:
           if git diff --cached --quiet; then
             echo "変更なし。コミットしません。"
           else
-            git commit -m "Update trending (monthly) $(TZ=Asia/Tokyo date +%Y-%m-%d)"
+            git commit -m "Update trending (monthly & weekly) $(TZ=Asia/Tokyo date +%Y-%m-%d)"
             git push
           fi
