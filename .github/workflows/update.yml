@@ -1,0 +1,43 @@
+name: Update GitHub Trending (monthly, Japanese)
+
+on:
+  schedule:
+    # 毎日 00:00 JST (= 前日 15:00 UTC)。cron は UTC 指定で、開始時刻は数分ずれることがある。
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-trending
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch trending and translate descriptions
+        env:
+          # MyMemory の上限を匿名 5,000 chars/day から 50,000 chars/day に上げるための連絡先メール。
+          # リポジトリの Settings > Secrets and variables > Actions に MYMEMORY_EMAIL として登録する。
+          MYMEMORY_EMAIL: ${{ secrets.MYMEMORY_EMAIL }}
+        run: python3 scripts/update_trending.py
+
+      - name: Commit if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add README.md data/translation-cache.json
+          if git diff --cached --quiet; then
+            echo "変更なし。コミットしません。"
+          else
+            git commit -m "Update trending (monthly) $(TZ=Asia/Tokyo date +%Y-%m-%d)"
+            git push
+          fi

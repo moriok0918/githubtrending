@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""GitHub Trending (monthly) の説明文を MyMemory で日本語訳し README.md を生成する。
+
+- Trending には公式 API がないため公開ページの HTML を解析する (1日1回)。
+- MyMemory Get API: q は最大 500 bytes。匿名は 5,000 chars/day、
+  有効なメールアドレスを de パラメータで渡すと 50,000 chars/day。
+  メールアドレスは環境変数 MYMEMORY_EMAIL (GitHub Secrets) から読む。
+- 翻訳結果は data/translation-cache.json にキャッシュし、
+  同じ説明文は再翻訳しない (月間リストは日々の重なりが大きいため)。
+- 翻訳に失敗した説明文は原文のまま出し、キャッシュしないので翌日再試行する。
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+README = ROOT / "README.md"
+CACHE_FILE = ROOT / "data" / "translation-cache.json"
+TRENDING_URL = "https://github.com/trending?since=monthly"
+MYMEMORY_URL = "https://api.mymemory.translated.net/get"
+JST = timezone(timedelta(hours=9))
+MAX_Q_BYTES = 450  # 仕様上限 500 bytes に対する余裕
+
+
+def fetch(url: str) -> str:
+    req = urllib.request.Request(
+        url, headers={"User-Agent": "githubtrending/1.0 (+https://github.com/moriok0918/githubtrending)"}
+    )
+    with urllib.request.urlopen(req, timeout=30) as res:
+        return res.read().decode("utf-8", "ignore")
+
+
+def clean(fragment: str) -> str:
+    text = re.sub(r"<[^>]+>", " ", fragment)
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def parse_trending(page: str) -> list[dict]:
+    repos = []
+    for article in re.findall(r'<article class="Box-row".*?</article>', page, re.S):
+        m = re.search(r'<h2[^>]*>.*?<a[^>]+href="/([^"/]+/[^"/]+)"', article, re.S)
+        if not m:
+            continue
+        full_name = m.group(1)
+        p = re.search(r'<p class="col-9[^"]*"[^>]*>(.*?)</p>', article, re.S)
+        lang = re.search(r'itemprop="programmingLanguage">([^<]+)<', article)
+        stars = re.search(r'href="/' + re.escape(full_name) + r'/stargazers"[^>]*>(.*?)</a>', article, re.S)
+        forks = re.search(r'href="/' + re.escape(full_name) + r'/forks"[^>]*>(.*?)</a>', article, re.S)
+        month = re.search(r"([\d,]+)\s+stars this month", article)
+        repos.append(
+            {
+                "full_name": full_name,
+                "url": f"https://github.com/{full_name}",
+                "description": clean(p.group(1)) if p else "",
+                "language": lang.group(1).strip() if lang else "",
+                "stars": clean(stars.group(1)) if stars else "",
+                "forks": clean(forks.group(1)) if forks else "",
+                "stars_this_month": month.group(1) if month else "",
+            }
+        )
+    return repos
+
+
+def detect_source_lang(text: str) -> str | None:
+    """None は翻訳不要 (日本語)。漢字中心で仮名がなければ中国語とみなす。"""
+    if re.search(r"[ぁ-んァ-ヶ]", text):
+        return None
+    han = len(re.findall(r"[一-鿿]", text))
+    latin = len(re.findall(r"[A-Za-z]", text))
+    if han > 0 and han * 2 >= latin:
+        return "zh-CN"
+    return "en"
+
+
+def chunk_text(text: str) -> list[str]:
+    """500 bytes 上限に収まるよう文単位で分割する。"""
+    if len(text.encode()) <= MAX_Q_BYTES:
+        return [text]
+    chunks, current = [], ""
+    for part in re.split(r"(?<=[.!?。！？])\s+", text):
+        candidate = f"{current} {part}".strip() if current else part
+        if len(candidate.encode()) <= MAX_Q_BYTES:
+            current = candidate
+            continue
+        if current:
+            chunks.append(current)
+        while len(part.encode()) > MAX_Q_BYTES:  # 1文が長すぎる場合は強制分割
+            cut = part.encode()[:MAX_Q_BYTES].decode("utf-8", "ignore")
+            cut = cut.rsplit(" ", 1)[0] or cut
+            chunks.append(cut)
+            part = part[len(cut):].strip()
+        current = part
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+class QuotaExhausted(Exception):
+    pass
+
+
+def translate_chunk(text: str, source_lang: str, email: str) -> str:
+    params = {"q": text, "langpair": f"{source_lang}|ja"}
+    if email:
+        params["de"] = email
+    url = MYMEMORY_URL + "?" + urllib.parse.urlencode(params)
+    try:
+        data = json.loads(fetch(url))
+    except urllib.error.HTTPError as e:
+        if e.code == 429:
+            raise QuotaExhausted("MyMemory HTTP 429") from e
+        raise
+    if data.get("quotaFinished"):
+        raise QuotaExhausted("MyMemory quotaFinished")
+    translated = (data.get("responseData") or {}).get("translatedText", "").strip()
+    if str(data.get("responseStatus")) != "200" or not translated:
+        raise RuntimeError(f"MyMemory error: {data.get('responseStatus')} {data.get('responseDetails')}")
+    if "MYMEMORY WARNING" in translated or "QUERY LENGTH LIMIT" in translated:
+        raise QuotaExhausted(translated[:120])
+    return translated
+
+
+def translate(text: str, email: str, cache: dict) -> tuple[str, bool]:
+    """(日本語訳, 成功したか) を返す。失敗時は原文を返す。"""
+    if not text:
+        return "（説明なし）", True
+    source_lang = detect_source_lang(text)
+    if source_lang is None:
+        return text, True
+    key = hashlib.sha256(f"{source_lang}|{text}".encode()).hexdigest()
+    if key in cache:
+        return cache[key], True
+    parts = []
+    for chunk in chunk_text(text):
+        parts.append(translate_chunk(chunk, source_lang, email))
+        time.sleep(0.5)
+    translated = "".join(parts) if source_lang == "zh-CN" else " ".join(parts)
+    cache[key] = translated
+    return translated, True
+
+
+def render(repos: list[dict], now: datetime) -> str:
+    lines = [
+        "# GitHub Trending（月間）日本語訳",
+        "",
+        f"更新: {now:%Y-%m-%d %H:%M} JST / 出典: [GitHub Trending（月間）]({TRENDING_URL}) / "
+        "翻訳: [MyMemory](https://mymemory.translated.net/doc/spec.php)",
+        "",
+        "説明文の日本語訳は機械翻訳です。原文も併記しています。",
+        "",
+    ]
+    for i, repo in enumerate(repos, 1):
+        meta = []
+        if repo["language"]:
+            meta.append(f"言語: {repo['language']}")
+        if repo["stars"]:
+            meta.append(f"★ {repo['stars']}")
+        if repo["stars_this_month"]:
+            meta.append(f"今月 +{repo['stars_this_month']} ★")
+        if repo["forks"]:
+            meta.append(f"Fork {repo['forks']}")
+        lines += [
+            f"## {i}. [{repo['full_name']}]({repo['url']})",
+            "",
+            f"- 日本語訳: {repo['description_ja']}",
+            f"- 原文: {repo['description'] or '（説明なし）'}",
+        ]
+        if meta:
+            lines.append("- " + " / ".join(meta))
+        lines.append("")
+    return "\n".join(lines)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--no-translate", action="store_true", help="翻訳せず原文のみで生成 (動作確認用)")
+    parser.add_argument("--dry-run", action="store_true", help="ファイルに書かず標準出力に出す")
+    args = parser.parse_args()
+
+    repos = parse_trending(fetch(TRENDING_URL))
+    if not repos:
+        print("Trending の解析結果が空でした。HTML 構造が変わった可能性があります。", file=sys.stderr)
+        return 1
+    print(f"取得: {len(repos)} 件")
+
+    cache = {}
+    if CACHE_FILE.exists():
+        cache = json.loads(CACHE_FILE.read_text(encoding="utf-8"))
+    email = os.environ.get("MYMEMORY_EMAIL", "").strip()
+    if not email and not args.no_translate:
+        print("警告: MYMEMORY_EMAIL 未設定。匿名上限 5,000 chars/day で実行します。", file=sys.stderr)
+
+    failed = 0
+    quota_gone = False
+    for repo in repos:
+        if args.no_translate or quota_gone:
+            repo["description_ja"] = repo["description"] or "（説明なし）"
+            if quota_gone and repo["description"]:
+                failed += 1
+            continue
+        try:
+            repo["description_ja"], _ = translate(repo["description"], email, cache)
+        except QuotaExhausted as e:
+            print(f"翻訳上限に到達 ({e})。残りは原文のまま出します。", file=sys.stderr)
+            quota_gone = True
+            repo["description_ja"] = repo["description"] or "（説明なし）"
+            failed += 1
+        except Exception as e:  # 1件の失敗で全体を止めない
+            print(f"翻訳失敗 {repo['full_name']}: {e}", file=sys.stderr)
+            repo["description_ja"] = repo["description"] or "（説明なし）"
+            failed += 1
+    if failed:
+        print(f"翻訳できなかった説明文: {failed} 件 (原文を掲載、次回再試行)", file=sys.stderr)
+
+    output = render(repos, datetime.now(JST))
+    if args.dry_run:
+        print(output)
+        return 0
+    README.write_text(output, encoding="utf-8")
+    CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
+    CACHE_FILE.write_text(json.dumps(cache, ensure_ascii=False, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(f"書き込み: {README} / キャッシュ {len(cache)} 件")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
