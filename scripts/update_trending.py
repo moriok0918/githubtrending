@@ -227,6 +227,8 @@ def render_html(repos: list[dict], now: datetime, period: dict) -> str:
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="https://github.githubassets.com/favicons/favicon.svg">
+<link rel="alternate icon" type="image/png" href="https://github.githubassets.com/favicons/favicon.png">
 <title>GitHub Trending（{period['label']}）日本語訳</title>
 <style>
   :root {{ color-scheme: light dark; }}
