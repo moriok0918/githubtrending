@@ -1,1 +1,22 @@
-{}
+{
+  "039ab40cdd869572b88548136fc9a9e3514f48e9117794d32e1026602e3b4b45": "人気のブランドデザインシステムによるDESIGN.mdファイルの分析のコレクション。プロジェクトに1つドロップして、コーディングエージェントにマッチするUIを生成させましょう。",
+  "09428ec48bd926e317ca40240438c34e2f77c567ba1e259b2d52fe0dbed9554e": "No.1のエージェント型ソーシャル検索エンジン。Reddit、X、YouTube、TikTok、HN、Polymarket、および15以上のソースにわたってあらゆるトピックを調査するAIエージェントのスキル。",
+  "0aedad722591786740bd2fa99a385df2e6199786b3c703992e152db82acd1237": "チャットで機能するAIエージェント - 让 AI 在对话里干活 / ワークフロー、エージェント、ナレッジ、プラグイン / Discord / Slack / LINE / Telegram / WeChat(企业微信, 企微智能机器人, 公众号) / 飞书 / 钉钉 / QQ / WhatsApp / Matrix用のボットなど、ChatGPT(GPT Astra)、DeepSeek、Dify、n8n、Langflow、Coze、Claude、Gemini、GLM、Ollama、SiliconFlow、Kimi、openclaw / hermes agent、Multicaとの統合",
+  "1c93de72694a68970983db887dcf8d6619fb44f7b25d105eb9054004a2e8b490": "ツールの出力をコーディングエージェントのコンテキストウィンドウから除外する、無料のローカルプラグインです。サンドボックスとSQLite FTS5検索により、コンテキスト内のバイト数が99%削減されます。Claude Code、Codex、Pi、OMP、OpenCode、Gemini CLI、Copilot CLI、およびその他4つのエージェントで動作します。テレメトリはゼロです。",
+  "401137e7fe258dfc334648d762329ed65a635554e7ed99d2fd1b8fd17fddd0af": "Gemini API、SDK、モデル/エージェントのインタラクションに関するスキル",
+  "4c3a07a7c0cf3333b200991b82c2b9f81bda9577afaa71fa023b7533cbd11d04": "生成UIのオープンスタンダード",
+  "5f0c792bf7a9f25090442915578ea30cde163e5f6699673876219d57a6e79c0d": "有名な書籍の手法で、ビジネス、設計、コーディングの問題を解決しましょう。Claude、ChatGPT、Codex、Gemini、Grok、Cursor、CopilotなどのAIエージェント向けの67のエージェントスキル（うち14はガイド付きプロジェクト）。",
+  "69b0e2f897a3f745d317a3cf0186a85bdba8e3157c051516978ebcc6227ea9ed": "トレーニング不要の言語モデルの変更：検閲の削除、スロップの抑制、迎合の軽減など",
+  "84ba4c2901b6a1465cdc3189e0990ce0eb2b423982ffc87cebecaab3b54a0b23": "Cursorプラグインの仕様と公式プラグイン",
+  "88011b6073c039655a9984444a0e19222cba413b6f6023ad51e2ea8a88fe60c2": "ARTEX：AIによる自律型ペネトレーションテストシステム。セルフホスト型、モデルに依存しない、エビデンスに基づく結果。Autumn-27/ARTEX、AGPL-3.0のコミュニティによる継続。",
+  "88e3b34ab97cfe8be832679b06e45ffbcbf0d728ce819f9b35986342f5997877": "LLMと拡散モデルをローカルで実行およびトレーニングします。GGUF、MLX、Qwen4、DeepSeek-V4.1、Gemma 4、FLUXなどをサポートしています。",
+  "91f15b5458a156c5d20b5c09f1bbec0260d53ef2a826ff2b11f9da89f8aa54ed": "バイブコーディングからエージェンティックエンジニアリングまで - 練習がclaudeを完璧にする",
+  "92b382e6404e65a4d9f5280fd1488c3fcebb4482fcaa2bddfb54f00e7aa83801": "バグハンティングと外部レッドチーム作業のためのClaude Codeスキルバンドル - 24のコア脆弱性クラスにわたって厳選された88のスキル、17のスラッシュコマンド、681の公開レポートパターン、さらにエンタープライズIDとインフラ攻撃マトリクス。",
+  "a3f3aacc45cc2f21864b0277b4b7571e6049fcc2cb8f60a4ea48531cc2200b0f": "AutoClip｜オープンソースのOpusClipの代替 — ローカルファーストのAIクリッピング＆MCPサーバー、サブスクリプションなし。一个链接，一键出片。开源 AI 视频剪辑桌面工具，将播客、访谈、课程等长视频自动剪成短视频，生成字幕、封面和发布文案，适配抖音、小红书、TikTok、Reels 与 YouTube Shorts。",
+  "ae3a3f9653d30a17feb222212d1a0c71a998fb89ff4cc49a695717622a92b780": "OpenAIプラグイン",
+  "b746b2e59b0c44c2d2f42feea06933651d604f302aeaf3bd697a18ae32079737": "Appleシリコン用の継続的バッチ処理とSSDキャッシュを備えたLLM推論サーバー — macOSのメニューバーから管理",
+  "c8e8901c5467f7904c3ad74bb364a4c81775e1c3e848de3320dd95a96c8545ee": "dsh-go — DeepSeek Harness Claude Code Codex Antigravityなどのエージェントをポケットに：スマートフォンでネイティブ実行、パソコンのリモート制御も可能。",
+  "d09c916db7fe8e727e1da36ca188eea5e17c322a052957212319fe090a15af1a": "Codex、Claude、Cursor、その他のAIコーディングエージェントを使用するデザイナーとビルダーのためのエージェントスキル。DesignCodeでは、AIツールを使用してアプリやゲームを構築するためのコースを教えています。",
+  "dec2ea08e46a326399a001ed3d6ce5a574f0b32201420e9964dd316e2c833024": "NVIDIA Blackwell向けに最適化されたローカル推論エンジン",
+  "ee55afe01a941ee6bd9523f0232c877d6275cd852b7a9d4625fb43db7ec12fb5": "Orcaを使用すると、独自のサブスクリプション（Claude Code、Grok、Agy、Codexなど）で多数のボットを実行できます。デスクトップ、モバイル、リモートランタイムで利用できます。"
+}
