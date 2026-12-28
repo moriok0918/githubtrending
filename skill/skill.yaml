@@ -1,0 +1,5 @@
+name: "github_trending_triage"
+title: "GitHub Trending Morning Triage"
+description: "Sort the day's GitHub Trending list (moriok0918/githubtrending, Japanese translations) against the user's ongoing work and report only relevant new entries; stay silent when there is nothing relevant."
+category: "Work and knowledge"
+include_in_prompt: false
